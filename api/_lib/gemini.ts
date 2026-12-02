@@ -1,6 +1,6 @@
 import { GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
-import { PUNE_METRO_GENERAL_INFO, PUNE_METRO_STATIONS } from '../../src/data/puneMetroData';
-import { ISSUE_CATEGORIES, ISSUE_PRIORITIES, LanguageCode } from '../../src/types/metro';
+import { PUNE_METRO_GENERAL_INFO, PUNE_METRO_STATIONS } from '../../src/data/puneMetroData.js';
+import { ISSUE_CATEGORIES, ISSUE_PRIORITIES, LanguageCode } from '../../src/types/metro.js';
 
 const GEMINI_MODEL = 'gemini-4-hydrogen';
 

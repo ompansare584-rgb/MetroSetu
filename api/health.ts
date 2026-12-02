@@ -1,4 +1,4 @@
-import { sendJson, ServerlessRequest, ServerlessResponse } from './_lib/http';
+import { sendJson, ServerlessRequest, ServerlessResponse } from './_lib/http.js';
 
 export default function handler(req: ServerlessRequest, res: ServerlessResponse): void {
   if (req.method && req.method !== 'GET') {

@@ -1,4 +1,4 @@
-import { LanguageCode, MetroLine } from '../types/metro';
+import type { LanguageCode, MetroLine } from '../types/metro.js';
 
 export interface StationInfo {
   id: string;

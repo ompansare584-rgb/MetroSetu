@@ -1,5 +1,5 @@
-import { runFindDuplicates } from './_lib/gemini';
-import { createPostHandler } from './_lib/http';
+import { runFindDuplicates } from './_lib/gemini.js';
+import { createPostHandler } from './_lib/http.js';
 
 export default createPostHandler(
   runFindDuplicates,

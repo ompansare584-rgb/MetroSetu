@@ -1,5 +1,5 @@
 import type { IncomingMessage, ServerResponse } from 'http';
-import { mapGeminiError } from './gemini';
+import { mapGeminiError } from './gemini.js';
 
 export type ServerlessRequest = IncomingMessage & {
   body?: unknown;
