@@ -1,0 +1,243 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Reusable Hardened Helpers ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerified() && request.auth.token.email == 'ompansare584@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() || (
+        isVerified() && exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // --- Validation Blueprints ---
+    function isValidLanguage(lang) {
+      return lang in ['en', 'hi', 'mr'];
+    }
+
+    function isValidLine(line) {
+      return line in ['Purple Line', 'Aqua Line', 'Interchange'];
+    }
+
+    function isValidCategory(cat) {
+      return cat in [
+        'Accessibility & Lifts',
+        'Escalator & Stairs',
+        'Ticketing & AFC Gates',
+        'Cleanliness & Washrooms',
+        'Signage & Announcements',
+        'Safety & Lighting',
+        'Station Facilities',
+        'Other'
+      ];
+    }
+
+    function isValidPriority(priority) {
+      return priority in ['Critical', 'High', 'Medium', 'Low'];
+    }
+
+    function isValidStatus(status) {
+      return status in ['Submitted', 'Under Review', 'In Progress', 'Resolved', 'Closed'];
+    }
+
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'preferredLanguage', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'preferredLanguage', 'homeStation', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+        && isValidLanguage(data.preferredLanguage)
+        && (!('homeStation' in data) || (data.homeStation is string && data.homeStation.size() <= 100))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAdminUser(data) {
+      return data.keys().hasAll(['uid', 'role', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'role', 'assignedLine', 'createdAt'])
+        && isValidId(data.uid)
+        && data.role in ['officer', 'supervisor']
+        && (!('assignedLine' in data) || (data.assignedLine is string && data.assignedLine.size() <= 80))
+        && data.createdAt is timestamp;
+    }
+
+    function isValidKeywords(keywords) {
+      return keywords is list
+        && keywords.size() <= 8
+        && (keywords.size() == 0 || (keywords[0] is string && keywords[0].size() <= 40));
+    }
+
+    function isValidReport(data) {
+      return data.keys().hasAll([
+          'complaintId', 'reporterUid', 'reporterName', 'station', 'line',
+          'category', 'priority', 'status', 'language', 'description',
+          'aiSummary', 'aiSafetyImplication', 'aiSuggestedCategory',
+          'aiSuggestedPriority', 'keywords', 'hasImage', 'imageThumbnail',
+          'duplicateOfId', 'officerNotes', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'complaintId', 'reporterUid', 'reporterName', 'station', 'line',
+          'category', 'priority', 'status', 'language', 'description',
+          'aiSummary', 'aiSafetyImplication', 'aiSuggestedCategory',
+          'aiSuggestedPriority', 'keywords', 'hasImage', 'imageThumbnail',
+          'duplicateOfId', 'officerNotes', 'createdAt', 'updatedAt'
+        ])
+        && data.complaintId is string && data.complaintId.size() >= 4 && data.complaintId.size() <= 32 && data.complaintId.matches('^[A-Z0-9\\-]+$')
+        && isValidId(data.reporterUid)
+        && data.reporterName is string && data.reporterName.size() >= 1 && data.reporterName.size() <= 120
+        && data.station is string && data.station.size() >= 2 && data.station.size() <= 100
+        && isValidLine(data.line)
+        && isValidCategory(data.category)
+        && isValidPriority(data.priority)
+        && isValidStatus(data.status)
+        && isValidLanguage(data.language)
+        && data.description is string && data.description.size() >= 5 && data.description.size() <= 2000
+        && data.aiSummary is string && data.aiSummary.size() <= 600
+        && data.aiSafetyImplication is string && data.aiSafetyImplication.size() <= 400
+        && data.aiSuggestedCategory is string && data.aiSuggestedCategory.size() <= 80
+        && isValidPriority(data.aiSuggestedPriority)
+        && isValidKeywords(data.keywords)
+        && data.hasImage is bool
+        && data.imageThumbnail is string && data.imageThumbnail.size() <= 180000
+        && data.duplicateOfId is string && data.duplicateOfId.size() <= 64
+        && data.officerNotes is string && data.officerNotes.size() <= 1500
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTimelineEvent(data, reportId) {
+      return data.keys().hasAll(['reportId', 'reporterUid', 'status', 'note', 'actorRole', 'actorName', 'createdAt'])
+        && data.keys().hasOnly(['reportId', 'reporterUid', 'status', 'note', 'actorRole', 'actorName', 'createdAt'])
+        && data.reportId == reportId
+        && isValidId(data.reporterUid)
+        && isValidStatus(data.status)
+        && data.note is string && data.note.size() >= 1 && data.note.size() <= 600
+        && data.actorRole in ['passenger', 'officer']
+        && data.actorName is string && data.actorName.size() >= 1 && data.actorName.size() <= 120
+        && data.createdAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+
+    // Connection check document (non-sensitive ping)
+    match /test/connection {
+      allow get: if true;
+      allow list, write: if false;
+    }
+
+    // User Profiles (PII isolated; owner or admin only)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isVerified() && isValidId(userId) && isOwner(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified() && isValidId(userId) && isOwner(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'preferredLanguage', 'homeStation', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    // Admins Registry
+    match /admins/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isAdmin() && isValidId(userId)
+        && isValidAdminUser(incoming())
+        && incoming().uid == userId
+        && incoming().createdAt == request.time;
+      allow update: if isAdmin() && isValidId(userId)
+        && isValidAdminUser(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt;
+      allow delete: if isAdmin() && isValidId(userId);
+    }
+
+    // Metro Reports
+    match /reports/{reportId} {
+      allow get: if isValidId(reportId) && (isAdmin() || (isSignedIn() && existing().reporterUid == request.auth.uid));
+      allow list: if isAdmin() || (isSignedIn() && existing().reporterUid == request.auth.uid);
+
+      allow create: if isVerified() && isValidId(reportId)
+        && isValidReport(incoming())
+        && incoming().reporterUid == request.auth.uid
+        && incoming().status == 'Submitted'
+        && incoming().officerNotes == ''
+        && incoming().duplicateOfId == ''
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerified() && isValidId(reportId)
+        && isValidReport(incoming())
+        && incoming().complaintId == existing().complaintId
+        && incoming().reporterUid == existing().reporterUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly([
+            'category', 'priority', 'status', 'officerNotes', 'duplicateOfId', 'updatedAt'
+          ])) ||
+          (isOwner(existing().reporterUid)
+            && existing().status != 'Closed'
+            && existing().status != 'Resolved'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['description', 'updatedAt']))
+        );
+
+      allow delete: if isAdmin() && isValidId(reportId);
+
+      // Master Gate Subcollection: Report Timeline Events (zero-get list enforcement)
+      match /timeline/{eventId} {
+        allow get, list: if isAdmin() || (isSignedIn() && existing().reporterUid == request.auth.uid);
+        allow create: if isVerified() && isValidId(reportId) && isValidId(eventId)
+          && exists(/databases/$(database)/documents/reports/$(reportId))
+          && isValidTimelineEvent(incoming(), reportId)
+          && incoming().reporterUid == get(/databases/$(database)/documents/reports/$(reportId)).data.reporterUid
+          && incoming().createdAt == request.time
+          && (
+            (isAdmin() && incoming().actorRole == 'officer') ||
+            (incoming().reporterUid == request.auth.uid
+              && incoming().actorRole == 'passenger'
+              && incoming().status == 'Submitted')
+          );
+        allow update, delete: if false;
+      }
+    }
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "name": "MetroSetu",
+  "description": "Gemini-powered multilingual Pune Metro passenger assistant, multimodal issue reporting, and station operations control platform.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
